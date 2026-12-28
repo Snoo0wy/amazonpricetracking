@@ -1,0 +1,9 @@
+{
+  "name": "아마존(US) 가격 트래커",
+  "short_name": "아마존트래커",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f2f4f6",
+  "theme_color": "#3182f6",
+  "orientation": "portrait"
+}

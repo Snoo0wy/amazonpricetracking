@@ -4,10 +4,21 @@
     "title": "Sony WH-1000XM5 Wireless Noise Canceling Headphones",
     "url": "https://www.amazon.com/dp/B09XS7JWHH",
     "image_url": "",
-    "target_price_usd": 270.00,
-    "shipping_fee_usd": 15.00,
+    "target_price_usd": 270,
+    "shipping_fee_usd": 15,
     "include_tax": true,
     "last_notified_price": null,
     "added_at": "2026-12-29"
+  },
+  {
+    "asin": "B0G2815LBJ",
+    "title": "아기신발",
+    "url": "https://www.amazon.com/dp/B0G2815LBJ",
+    "image_url": "",
+    "target_price_usd": 40,
+    "shipping_usd": 0,
+    "include_tax": true,
+    "last_notified_price": null,
+    "added_at": "2026-12-28"
   }
 ]

@@ -40,6 +40,7 @@ th,td{padding:10px;border-bottom:1px solid var(--border);text-align:left;vertica
 .modal h2{margin:0 0 6px;font-size:18px}.modal p{color:var(--sub);font-size:13px;line-height:1.6}
 .field{margin:12px 0}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
 .field input[type=text],.field input[type=url],.field input[type=number],.field input[type=password]{width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;font:inherit}
+.help{color:var(--sub);font-size:12px;line-height:1.6;margin:6px 0 0}
 .check{display:flex;gap:8px;align-items:center;font-size:14px}
 .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .status{font-size:13px;margin-top:10px;min-height:18px}.status.err{color:var(--red)}.status.ok{color:var(--green)}
@@ -76,7 +77,7 @@ th,td{padding:10px;border-bottom:1px solid var(--border);text-align:left;vertica
 <h2 id="addTitle">상품 추가</h2>
 <p>저장하면 GitHub API로 data/products.json에 직접 커밋됩니다.</p>
 <form id="addForm">
-<div class="field"><label for="fUrl">아마존 상품 URL 또는 ASIN *</label><input id="fUrl" type="text" required placeholder="https://www.amazon.com/dp/B0XXXXXXXX" /></div>
+<div class="field"><label for="fUrl">아마존 상품 URL, 공유 텍스트 또는 ASIN *</label><input id="fUrl" type="text" required placeholder="https://a.co/d/… 또는 https://www.amazon.com/dp/B0XXXXXXXX" /><p class="help">아마존 앱 공유 문구 전체를 붙여넣어도 됩니다. a.co/amzn.to 단축링크는 리다이렉트를 따라가 ASIN을 찾으려 시도합니다. 브라우저 보안(CORS) 때문에 막히면, 링크를 브라우저에서 열어 주소창의 /dp/ 뒤 10자리(또는 상품 정보의 ASIN)를 확인해 직접 입력하세요.</p></div>
 <div class="field"><label for="fTitle">상품명 (선택)</label><input id="fTitle" type="text" placeholder="비우면 ASIN으로 표시" /></div>
 <div class="field"><label for="fImage">이미지 URL (선택)</label><input id="fImage" type="url" placeholder="https://…" /></div>
 <div class="field"><label for="fTarget">목표가 (USD) *</label><input id="fTarget" type="number" step="0.01" min="0" required /></div>
@@ -137,22 +138,61 @@ async function commitProducts(mutator,message){
   }
   throw lastError||new Error('저장에 실패했습니다.');
 }
-function parseAsin(input){
-  const s=input.trim();
-  if(/^[A-Z0-9]{10}$/i.test(s))return s.toUpperCase();
-  const m=s.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})/i)||s.match(/[?&]asin=([A-Z0-9]{10})/i);
-  return m?m[1].toUpperCase():null;
+const ASIN_RE='([A-Z0-9]{10})';
+function extractAsin(text){
+  if(!text)return null;
+  let decoded=String(text).trim();
+  try{decoded=decodeURIComponent(decoded);}catch(_){}
+  if(new RegExp('^'+ASIN_RE+'$','i').test(decoded))return decoded.toUpperCase();
+  const patterns=[
+    new RegExp('/(?:dp|gp/aw/d|gp/product|gp/offer-listing|product|exec/obidos/ASIN|o/ASIN)/'+ASIN_RE+'(?:[/?#]|$)','i'),
+    new RegExp('[?&](?:asin|ASIN|pd_rd_i|creativeASIN)='+ASIN_RE+'(?:[&#]|$)','i'),
+    new RegExp('(?:ASIN|asin)\\s*[:=]\\s*'+ASIN_RE+'\\b','i')
+  ];
+  for(const re of patterns){const m=decoded.match(re);if(m)return m[1].toUpperCase();}
+  return null;
+}
+function findUrls(text){
+  const found=String(text).match(/https?:\/\/[^\s<>"']+/gi)||[];
+  const bare=String(text).match(/\b(?:a\.co|amzn\.to|amzn\.asia|amazon\.[a-z.]+)\/[^\s<>"']+/gi)||[];
+  return [...found,...bare.map(u=>'https://'+u)].map(u=>u.replace(/[),.]+$/,''));
+}
+function isShortLink(url){
+  try{const h=new URL(url).hostname.toLowerCase();return h==='a.co'||h==='amzn.to'||h==='amzn.asia'||h.endsWith('.a.co');}catch(_){return false;}
+}
+async function resolveAsin(input){
+  const direct=extractAsin(input);
+  if(direct)return direct;
+  const urls=findUrls(input);
+  for(const url of urls){
+    const fromUrl=extractAsin(url);
+    if(fromUrl)return fromUrl;
+    if(!isShortLink(url))continue;
+    // 단축링크는 리다이렉트를 따라가 최종 URL에서 ASIN을 얻으려 시도한다.
+    // 아마존이 CORS를 허용하지 않으면 브라우저가 응답 URL을 주지 못할 수 있다.
+    for(const mode of ['cors','no-cors']){
+      try{
+        const res=await fetch(url,{method:'GET',redirect:'follow',mode,cache:'no-store'});
+        const asin=extractAsin(res.url||'');
+        if(asin)return asin;
+      }catch(_){/* CORS 등으로 막히면 다음 방법을 시도하고, 최종적으로 안내 문구를 보여준다 */}
+    }
+  }
+  if(urls.some(isShortLink)){
+    throw new Error('단축링크(a.co 등)에서 ASIN을 자동으로 가져오지 못했습니다. 브라우저 보안(CORS) 때문에 리다이렉트 결과를 읽지 못할 수 있습니다. 링크를 브라우저에서 열어 상품 페이지를 연 뒤, 주소창의 /dp/ 뒤 10자리 또는 상품 정보에 표시된 ASIN을 확인해 그 값(또는 전체 상품 URL)을 입력하세요.');
+  }
+  throw new Error('URL에서 ASIN을 찾지 못했습니다. 아마존 상품 URL(/dp/…, /gp/aw/d/…, /gp/product/…), 공유 문구 전체, 또는 10자리 ASIN을 입력하세요.');
 }
 $('addForm').addEventListener('submit',async e=>{
   e.preventDefault();
-  const status=$('addStatus');status.className='status';status.textContent='커밋 중…';$('addSubmit').disabled=true;
+  const status=$('addStatus');status.className='status';status.textContent='링크 확인 중…';$('addSubmit').disabled=true;
   try{
-    const asin=parseAsin($('fUrl').value);
-    if(!asin)throw new Error('URL에서 ASIN을 찾지 못했습니다. 아마존 상품 URL 또는 10자리 ASIN을 입력하세요.');
+    const asin=await resolveAsin($('fUrl').value);
     const target=Number($('fTarget').value),shipping=Number($('fShipping').value||0);
     if(!(target>0))throw new Error('목표가를 올바르게 입력하세요.');
     if(!(shipping>=0))throw new Error('배송비를 올바르게 입력하세요.');
     const item={asin,title:$('fTitle').value.trim()||asin,url:'https://www.amazon.com/dp/'+asin,image_url:$('fImage').value.trim(),target_price_usd:target,shipping_usd:shipping,include_tax:$('fTax').checked,last_notified_price:null,added_at:new Date().toISOString().slice(0,10)};
+    status.textContent='커밋 중…';
     await commitProducts(list=>{if(list.some(p=>p.asin===asin))throw new Error('이미 등록된 상품입니다: '+asin);list.push(item);return list;},'Add product '+asin);
     e.target.reset();$('fShipping').value='0';$('fTax').checked=true;closeModal('addModal');
   }catch(err){status.className='status err';status.textContent=err.message;}

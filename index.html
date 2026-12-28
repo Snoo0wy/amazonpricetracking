@@ -1,256 +1,196 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>아마존(US) 가격 트래커</title>
-  <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#3182f6" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="아마존트래커" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <style>
-    :root {
-      --bg: #f2f4f6;
-      --card: #ffffff;
-      --text: #191f28;
-      --sub: #6b7684;
-      --primary: #3182f6;
-      --green: #03b26c;
-      --red: #f04452;
-      --border: #e5e8eb;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 40px;
-    }
-    .wrap { max-width: 960px; margin: 0 auto; padding: 16px; }
-    header {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 10px; margin-bottom: 16px;
-    }
-    h1 { font-size: 20px; margin: 0; }
-    .badges { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .badge {
-      font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 999px;
-      background: var(--card); border: 1px solid var(--border); color: var(--sub);
-    }
-    .badge.ok { background: #e8f7f0; color: var(--green); border-color: #b7ebd4; }
-    .btn {
-      font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 10px;
-      border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer;
-    }
-    .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px;
-    }
-    .card {
-      background: var(--card); border-radius: 16px; padding: 16px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.03); cursor: pointer;
-      transition: transform 0.12s ease;
-    }
-    .card:hover { transform: translateY(-2px); }
-    .title { font-size: 15px; font-weight: 700; margin: 0 0 8px; line-height: 1.35; }
-    .price { font-size: 22px; font-weight: 800; color: var(--primary); }
-    .meta { font-size: 13px; color: var(--sub); margin-top: 6px; line-height: 1.5; }
-    .hit { color: var(--green); font-weight: 700; }
-    .table-wrap { background: var(--card); border-radius: 16px; overflow-x: auto; display: none; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { padding: 12px; border-bottom: 1px solid var(--border); text-align: left; }
-    th { color: var(--sub); font-weight: 600; background: #fafbfc; }
-    .modal-bg {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
-      align-items: center; justify-content: center; padding: 16px; z-index: 10;
-    }
-    .modal {
-      background: var(--card); width: 100%; max-width: 600px; border-radius: 20px;
-      padding: 20px; max-height: 90vh; overflow-y: auto;
-    }
-    .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-    canvas { margin-top: 14px; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>아마존(US) 가격 트래커</title>
+<link rel="manifest" href="./manifest.json" />
+<meta name="theme-color" content="#3182f6" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="가격트래커" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f2f4f6;--card:#fff;--text:#191f28;--sub:#6b7684;--primary:#3182f6;--green:#03b26c;--red:#f04452;--border:#e5e8eb}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+header{padding:20px 16px 8px}.wrap{max-width:960px;margin:0 auto;padding:0 16px 40px}
+h1{font-size:22px;margin:0 0 4px}.sub{color:var(--sub);font-size:13px;margin:0}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;font-weight:600}
+.btn-primary{background:var(--primary);color:#fff}.btn-ghost{background:#fff;color:var(--text);border:1px solid var(--border)}
+.btn-danger{background:#fff;color:var(--red);border:1px solid var(--border);padding:6px 10px;font-size:13px}
+button:disabled{opacity:.5;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px}
+.thumb{width:100%;height:180px;object-fit:contain;border-radius:12px;background:#fafafa;margin-bottom:12px}
+.title{font-size:15px;font-weight:700;line-height:1.4;margin:0 0 8px}
+.price{font-size:24px;font-weight:800}.meta{color:var(--sub);font-size:13px;line-height:1.6}
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#e8f3ff;color:var(--primary)}
+.badge.hit{background:#e6f8f0;color:var(--green)}
+.card-actions{display:flex;gap:8px;align-items:center;margin-top:12px}.card-actions a{color:var(--primary);text-decoration:none;font-weight:600;font-size:14px;margin-right:auto}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:16px;overflow:hidden;margin-top:24px;font-size:13px}
+th,td{padding:10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}th{background:#f9fafb}
+.chart-box{background:#fff;border:1px solid var(--border);border-radius:16px;padding:16px;margin-top:24px}
+.empty,.error{background:#fff;border:1px dashed var(--border);border-radius:16px;padding:24px;text-align:center;color:var(--sub);margin-top:16px}
+.error{color:var(--red)}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.modal-backdrop.open{display:flex}
+.modal{background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px}
+@media(min-width:640px){.modal-backdrop{align-items:center}.modal{border-radius:20px}}
+.modal h2{margin:0 0 6px;font-size:18px}.modal p{color:var(--sub);font-size:13px;line-height:1.6}
+.field{margin:12px 0}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+.field input[type=text],.field input[type=url],.field input[type=number],.field input[type=password]{width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;font:inherit}
+.check{display:flex;gap:8px;align-items:center;font-size:14px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.status{font-size:13px;margin-top:10px;min-height:18px}.status.err{color:var(--red)}.status.ok{color:var(--green)}
+</style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <h1>아마존(US) 가격 트래커</h1>
-      <div class="badges">
-        <span id="statusBadge" class="badge">로딩 중...</span>
-        <button class="btn" id="toggleViewBtn">테이블 보기</button>
-        <button class="btn primary" id="refreshBtn">새로고침</button>
-      </div>
-    </header>
+<header><div class="wrap" style="padding-bottom:0">
+<h1>아마존(US) 가격 트래커</h1>
+<p class="sub">목표가 이하가 되면 텔레그램으로 알림이 옵니다.</p>
+<div class="toolbar">
+<button class="btn-primary" id="openAddBtn" type="button">+ 상품 추가</button>
+<button class="btn-ghost" id="openTokenBtn" type="button">토큰 설정</button>
+<button class="btn-ghost" id="refreshBtn" type="button">새로고침</button>
+</div>
+<p class="sub" id="tokenState"></p>
+</div></header>
+<main class="wrap"><div id="app">불러오는 중…</div></main>
 
-    <div id="cardView" class="grid"></div>
-    <div id="tableView" class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>상품명</th><th>현재가</th><th>예상 실구매가</th><th>목표가</th><th>최저가</th></tr>
-        </thead>
-        <tbody id="tableBody"></tbody>
-      </table>
-    </div>
-  </div>
+<div class="modal-backdrop" id="tokenModal" role="dialog" aria-modal="true" aria-labelledby="tokenTitle">
+<div class="modal">
+<h2 id="tokenTitle">GitHub 토큰 설정</h2>
+<p>Fine-grained PAT(대상: Snoo0wy/amazonpricetracking, Contents: Read and write)를 입력하세요. 토큰은 이 브라우저의 localStorage에만 저장되며 서버로 전송되지 않습니다(GitHub API 호출 시에만 사용).</p>
+<form id="tokenForm">
+<div class="field"><label for="tokenInput">토큰</label><input id="tokenInput" type="password" autocomplete="off" placeholder="github_pat_…" /></div>
+<div class="status" id="tokenStatus"></div>
+<div class="modal-actions">
+<button class="btn-danger" id="clearTokenBtn" type="button">토큰 삭제</button>
+<button class="btn-ghost" type="button" data-close="tokenModal">닫기</button>
+<button class="btn-primary" type="submit">저장</button>
+</div></form></div></div>
 
-  <div id="modalBg" class="modal-bg">
-    <div class="modal">
-      <div class="modal-head">
-        <div>
-          <h2 id="mTitle" style="font-size:17px;margin:0 0 6px;"></h2>
-          <div id="mSub" class="meta"></div>
-        </div>
-        <button class="btn" id="closeModal">닫기</button>
-      </div>
-      <canvas id="priceChart" height="190"></canvas>
-      <div style="margin-top:14px;text-align:right;">
-        <a id="mLink" href="#" target="_blank" rel="noopener" class="btn primary" style="text-decoration:none;">아마존 열기</a>
-      </div>
-    </div>
-  </div>
+<div class="modal-backdrop" id="addModal" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+<div class="modal">
+<h2 id="addTitle">상품 추가</h2>
+<p>저장하면 GitHub API로 data/products.json에 직접 커밋됩니다.</p>
+<form id="addForm">
+<div class="field"><label for="fUrl">아마존 상품 URL 또는 ASIN *</label><input id="fUrl" type="text" required placeholder="https://www.amazon.com/dp/B0XXXXXXXX" /></div>
+<div class="field"><label for="fTitle">상품명 (선택)</label><input id="fTitle" type="text" placeholder="비우면 ASIN으로 표시" /></div>
+<div class="field"><label for="fImage">이미지 URL (선택)</label><input id="fImage" type="url" placeholder="https://…" /></div>
+<div class="field"><label for="fTarget">목표가 (USD) *</label><input id="fTarget" type="number" step="0.01" min="0" required /></div>
+<div class="field"><label for="fShipping">배송비 (USD)</label><input id="fShipping" type="number" step="0.01" min="0" value="0" /></div>
+<div class="field check"><input id="fTax" type="checkbox" checked /><label for="fTax" style="margin:0">세금 포함가 기준</label></div>
+<div class="status" id="addStatus"></div>
+<div class="modal-actions">
+<button class="btn-ghost" type="button" data-close="addModal">취소</button>
+<button class="btn-primary" id="addSubmit" type="submit">추가하고 커밋</button>
+</div></form></div></div>
 
-  <script>
-    const EXCHANGE_RATE = 1420;
-    const TAX_RATE = 0.18;
-    let products = [];
-    let historyMap = {};
-    let viewMode = "card";
-    let chartInstance = null;
-
-    const SAMPLE_PRODUCTS = [
-      {
-        asin: "B09XS7JWHH",
-        title: "Sony WH-1000XM5 (샘플)",
-        url: "https://www.amazon.com/dp/B09XS7JWHH",
-        target_price_usd: 270,
-        shipping_fee_usd: 15,
-        include_tax: true
-      }
-    ];
-    const SAMPLE_HISTORY = {
-      B09XS7JWHH: [
-        { timestamp: "2026-12-20T00:00:00Z", price_usd: 328, total_usd: 404.74 },
-        { timestamp: "2026-12-24T00:00:00Z", price_usd: 298, total_usd: 369.34 },
-        { timestamp: "2026-12-29T00:00:00Z", price_usd: 268, total_usd: 333.94 }
-      ]
-    };
-
-    function calcStats(p) {
-      const list = historyMap[p.asin] || [];
-      const latest = list[list.length - 1];
-      const cur = latest ? latest.price_usd : null;
-      const ship = Number(p.shipping_fee_usd || 0);
-      const duty = (cur && p.include_tax && cur > 200) ? (cur + ship) * TAX_RATE : 0;
-      const total = cur ? cur + ship + duty : null;
-      const prices = list.map(x => x.price_usd);
-      const minP = prices.length ? Math.min(...prices) : null;
-      const avgP = prices.length ? prices.reduce((a,b) => a+b, 0) / prices.length : null;
-      return { list, cur, total, minP, avgP };
-    }
-
-    function fmtUsd(v) { return v == null ? "-" : `$${v.toFixed(2)}`; }
-    function fmtKrw(v) { return v == null ? "-" : `₩${Math.round(v * EXCHANGE_RATE).toLocaleString()}`; }
-
-    function render() {
-      const cardEl = document.getElementById("cardView");
-      const tbody = document.getElementById("tableBody");
-      cardEl.innerHTML = "";
-      tbody.innerHTML = "";
-
-      products.forEach(p => {
-        const s = calcStats(p);
-        const isHit = s.cur != null && p.target_price_usd > 0 && s.cur <= p.target_price_usd;
-
-        const div = document.createElement("div");
-        div.className = "card";
-        div.innerHTML = `
-          <div class="title">${p.title || p.asin}</div>
-          <div class="price">${fmtUsd(s.cur)} <span style="font-size:13px;color:#6b7684;font-weight:500;">(${fmtKrw(s.cur)})</span></div>
-          <div class="meta">
-            예상 실구매가: <strong>${fmtUsd(s.total)}</strong> (${fmtKrw(s.total)})<br/>
-            목표가: <span class="${isHit ? "hit" : ""}">${fmtUsd(p.target_price_usd)} ${isHit ? "달성!" : ""}</span> · 최저가: ${fmtUsd(s.minP)}
-          </div>
-        `;
-        div.onclick = () => openModal(p, s);
-        cardEl.appendChild(div);
-
-        const tr = document.createElement("tr");
-        tr.style.cursor = "pointer";
-        tr.innerHTML = `
-          <td>${p.title || p.asin}</td>
-          <td>${fmtUsd(s.cur)}</td>
-          <td>${fmtUsd(s.total)}</td>
-          <td class="${isHit ? "hit" : ""}">${fmtUsd(p.target_price_usd)}</td>
-          <td>${fmtUsd(s.minP)}</td>
-        `;
-        tr.onclick = () => openModal(p, s);
-        tbody.appendChild(tr);
-      });
-    }
-
-    function openModal(p, s) {
-      document.getElementById("mTitle").textContent = p.title || p.asin;
-      document.getElementById("mSub").textContent =
-        `현재 ${fmtUsd(s.cur)} | 최저 ${fmtUsd(s.minP)} | 평균 ${fmtUsd(s.avgP)} | 목표 ${fmtUsd(p.target_price_usd)}`;
-      document.getElementById("mLink").href = p.url || `https://www.amazon.com/dp/${p.asin}`;
-      document.getElementById("modalBg").style.display = "flex";
-
-      const labels = s.list.map(x => x.timestamp.slice(5, 10));
-      const data = s.list.map(x => x.price_usd);
-      const targetLine = labels.map(() => p.target_price_usd);
-
-      if (chartInstance) chartInstance.destroy();
-      chartInstance = new Chart(document.getElementById("priceChart"), {
-        type: "line",
-        data: {
-          labels,
-          datasets: [
-            { label: "상품가 (USD)", data, borderColor: "#3182f6", tension: 0.25, fill: false },
-            { label: "목표가 (USD)", data: targetLine, borderColor: "#03b26c", borderDash: [5, 5], pointRadius: 0 }
-          ]
-        },
-        options: { responsive: true }
-      });
-    }
-
-    async function loadData() {
-      const badge = document.getElementById("statusBadge");
-      try {
-        const ts = Date.now();
-        const [pRes, hRes] = await Promise.all([
-          fetch(`./data/products.json?t=${ts}`),
-          fetch(`./data/history.json?t=${ts}`)
-        ]);
-        if (!pRes.ok || !hRes.ok) throw new Error("fetch failed");
-        products = await pRes.json();
-        historyMap = await hRes.json();
-        badge.textContent = "JSON 연동됨";
-        badge.className = "badge ok";
-      } catch (e) {
-        products = SAMPLE_PRODUCTS;
-        historyMap = SAMPLE_HISTORY;
-        badge.textContent = "샘플 모드";
-        badge.className = "badge";
-      }
-      render();
-    }
-
-    document.getElementById("closeModal").onclick = () => {
-      document.getElementById("modalBg").style.display = "none";
-    };
-    document.getElementById("refreshBtn").onclick = loadData;
-    document.getElementById("toggleViewBtn").onclick = (e) => {
-      viewMode = viewMode === "card" ? "table" : "card";
-      document.getElementById("cardView").style.display = viewMode === "card" ? "grid" : "none";
-      document.getElementById("tableView").style.display = viewMode === "table" ? "block" : "none";
-      e.target.textContent = viewMode === "card" ? "테이블 보기" : "카드 보기";
-    };
-
-    loadData();
-  </script>
+<script>
+const OWNER='Snoo0wy',REPO='amazonpricetracking',BRANCH='main',PRODUCTS_PATH='data/products.json';
+const TOKEN_KEY='amazon_tracker_github_token';
+let products=[],history={};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtUsd=v=>v==null||isNaN(v)?'-':'$'+Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const getToken=()=>localStorage.getItem(TOKEN_KEY)||'';
+function updateTokenState(){$('tokenState').textContent=getToken()?'토큰이 이 브라우저에 저장되어 있습니다.':'토큰이 설정되지 않았습니다. 상품 추가/삭제 전에 토큰을 설정하세요.';}
+function openModal(id){$(id).classList.add('open');}
+function closeModal(id){$(id).classList.remove('open');}
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModal(b.dataset.close)));
+document.querySelectorAll('.modal-backdrop').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');}));
+$('openTokenBtn').addEventListener('click',()=>{$('tokenInput').value='';$('tokenStatus').textContent='';openModal('tokenModal');});
+$('tokenForm').addEventListener('submit',e=>{e.preventDefault();const v=$('tokenInput').value.trim();if(!v){$('tokenStatus').className='status err';$('tokenStatus').textContent='토큰을 입력하세요.';return;}localStorage.setItem(TOKEN_KEY,v);$('tokenInput').value='';updateTokenState();closeModal('tokenModal');});
+$('clearTokenBtn').addEventListener('click',()=>{localStorage.removeItem(TOKEN_KEY);$('tokenInput').value='';updateTokenState();closeModal('tokenModal');});
+$('openAddBtn').addEventListener('click',()=>{if(!getToken()){openModal('tokenModal');return;}$('addStatus').textContent='';openModal('addModal');});
+$('refreshBtn').addEventListener('click',load);
+function b64EncodeUtf8(str){const bytes=new TextEncoder().encode(str);let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin);}
+function b64DecodeUtf8(b64){const bin=atob(b64.replace(/\s/g,''));const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return new TextDecoder().decode(bytes);}
+async function gh(path,options={}){
+  const token=getToken();if(!token)throw new Error('토큰이 없습니다. 먼저 토큰을 설정하세요.');
+  const res=await fetch('https://api.github.com'+path,{...options,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28',...(options.headers||{})}});
+  if(!res.ok){let msg='GitHub API 오류 ('+res.status+')';try{const j=await res.json();if(j.message)msg+=': '+j.message;}catch(_){}throw new Error(msg);}
+  return res.status===204?null:res.json();
+}
+async function commitProducts(mutator,message){
+  const file=await gh('/repos/'+OWNER+'/'+REPO+'/contents/'+PRODUCTS_PATH+'?ref='+BRANCH);
+  const current=JSON.parse(b64DecodeUtf8(file.content));
+  if(!Array.isArray(current))throw new Error('products.json 형식이 배열이 아닙니다.');
+  const next=mutator(current.slice());
+  await gh('/repos/'+OWNER+'/'+REPO+'/contents/'+PRODUCTS_PATH,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,content:b64EncodeUtf8(JSON.stringify(next,null,2)+'\n'),sha:file.sha,branch:BRANCH})});
+  products=next;render();
+}
+function parseAsin(input){
+  const s=input.trim();
+  if(/^[A-Z0-9]{10}$/i.test(s))return s.toUpperCase();
+  const m=s.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})/i)||s.match(/[?&]asin=([A-Z0-9]{10})/i);
+  return m?m[1].toUpperCase():null;
+}
+$('addForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const status=$('addStatus');status.className='status';status.textContent='커밋 중…';$('addSubmit').disabled=true;
+  try{
+    const asin=parseAsin($('fUrl').value);
+    if(!asin)throw new Error('URL에서 ASIN을 찾지 못했습니다. 아마존 상품 URL 또는 10자리 ASIN을 입력하세요.');
+    const target=Number($('fTarget').value),shipping=Number($('fShipping').value||0);
+    if(!(target>0))throw new Error('목표가를 올바르게 입력하세요.');
+    if(!(shipping>=0))throw new Error('배송비를 올바르게 입력하세요.');
+    const item={asin,title:$('fTitle').value.trim()||asin,url:'https://www.amazon.com/dp/'+asin,image_url:$('fImage').value.trim(),target_price_usd:target,shipping_usd:shipping,include_tax:$('fTax').checked,last_notified_price:null,added_at:new Date().toISOString().slice(0,10)};
+    await commitProducts(list=>{if(list.some(p=>p.asin===asin))throw new Error('이미 등록된 상품입니다: '+asin);list.push(item);return list;},'Add product '+asin);
+    e.target.reset();$('fShipping').value='0';$('fTax').checked=true;closeModal('addModal');
+  }catch(err){status.className='status err';status.textContent=err.message;}
+  finally{$('addSubmit').disabled=false;}
+});
+async function deleteProduct(asin){
+  if(!getToken()){openModal('tokenModal');return;}
+  if(!confirm(asin+' 상품을 삭제하고 커밋할까요?'))return;
+  try{await commitProducts(list=>list.filter(p=>p.asin!==asin),'Remove product '+asin);}
+  catch(err){alert(err.message);}
+}
+function latestHistory(asin){const rows=history[asin]||[];return rows.length?rows[rows.length-1]:null;}
+function render(){
+  const app=$('app');
+  if(!products.length){app.innerHTML='<div class="empty">등록된 상품이 없습니다. 위의 상품 추가 버튼으로 등록하세요.</div>';return;}
+  const cards=products.map(p=>{
+    const last=latestHistory(p.asin);
+    const current=last?(p.include_tax?last.total_usd:last.price_usd):null;
+    const hit=current!=null&&current<=p.target_price_usd;
+    return '<article class="card">'
+      +(p.image_url?'<img class="thumb" src="'+esc(p.image_url)+'" alt="" loading="lazy" />':'')
+      +'<p class="title">'+esc(p.title||p.asin)+'</p>'
+      +'<div class="price">'+fmtUsd(current)+'</div>'
+      +'<p class="meta">목표가 '+fmtUsd(p.target_price_usd)+' · 배송비 '+fmtUsd(p.shipping_usd||0)+(p.include_tax?' · 세금 포함':'')+'<br>ASIN '+esc(p.asin)+(last?' · '+esc(last.checked_at||''):' · 아직 가격 기록 없음')+'</p>'
+      +'<span class="badge'+(hit?' hit':'')+'">'+(current==null?'가격 확인 전':hit?'목표가 이하':'목표가 초과')+'</span>'
+      +'<div class="card-actions"><a href="'+esc(p.url||('https://www.amazon.com/dp/'+p.asin))+'" target="_blank" rel="noopener">아마존에서 보기</a>'
+      +'<button class="btn-danger" type="button" data-delete="'+esc(p.asin)+'">삭제</button></div></article>';
+  }).join('');
+  const rows=products.map(p=>{const last=latestHistory(p.asin);return '<tr><td>'+esc(p.title||p.asin)+'</td><td>'+esc(p.asin)+'</td><td>'+fmtUsd(last?last.price_usd:null)+'</td><td>'+fmtUsd(last?last.total_usd:null)+'</td><td>'+fmtUsd(p.target_price_usd)+'</td><td>'+esc(last?last.checked_at||'-':'-')+'</td></tr>';}).join('');
+  app.innerHTML='<section class="grid">'+cards+'</section>'
+    +'<div class="chart-box"><canvas id="chart" height="220"></canvas></div>'
+    +'<table><thead><tr><th>상품</th><th>ASIN</th><th>가격</th><th>총액</th><th>목표가</th><th>확인 시각</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  app.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>deleteProduct(b.dataset.delete)));
+  drawChart();
+}
+let chart;
+function drawChart(){
+  const el=$('chart');if(!el||typeof Chart==='undefined')return;
+  const datasets=products.map((p,i)=>({label:p.title||p.asin,data:(history[p.asin]||[]).map(r=>({x:r.checked_at,y:p.include_tax?r.total_usd:r.price_usd})),tension:.25}));
+  if(chart)chart.destroy();
+  chart=new Chart(el,{type:'line',data:{datasets},options:{responsive:true,parsing:false,scales:{x:{type:'category'},y:{ticks:{callback:v=>'$'+v}}}}});
+}
+async function load(){
+  updateTokenState();
+  try{
+    const [pRes,hRes]=await Promise.all([fetch('./data/products.json',{cache:'no-store'}),fetch('./data/history.json',{cache:'no-store'})]);
+    if(!pRes.ok)throw new Error('products.json을 불러오지 못했습니다.');
+    products=await pRes.json();
+    history=hRes.ok?await hRes.json():{};
+    render();
+  }catch(err){$('app').innerHTML='<div class="error">'+esc(err.message)+'</div>';}
+}
+load();
+</script>
 </body>
 </html>

@@ -60,6 +60,63 @@ def parse_price(text: str):
         return None
 
 
+def extract_asin(text):
+    if not text:
+        return None
+    text = str(text).strip()
+    if re.fullmatch(r"[A-Z0-9]{10}", text, re.IGNORECASE):
+        return text.upper()
+    patterns = [
+        r"/(?:dp|gp/aw/d|gp/product|gp/offer-listing|product|exec/obidos/ASIN|o/ASIN)/([A-Z0-9]{10})(?:[/?#]|$)",
+        r"[?&](?:asin|ASIN|pd_rd_i|creativeASIN)=([A-Z0-9]{10})(?:[&#]|$)",
+        r"(?:ASIN|asin)\s*[:=]\s*([A-Z0-9]{10})\b",
+    ]
+    for pattern in patterns:
+        m = re.search(pattern, text, re.IGNORECASE)
+        if m:
+            return m.group(1).upper()
+    return None
+
+
+def extract_asin_from_html(html: str):
+    soup = BeautifulSoup(html, "html.parser")
+    canonical = soup.find("link", rel="canonical")
+    if canonical and canonical.get("href"):
+        asin = extract_asin(canonical["href"])
+        if asin:
+            return asin
+    for selector in ("input#ASIN", "input[name='ASIN']", "[data-asin]"):
+        el = soup.select_one(selector)
+        if el:
+            value = (el.get("value") or el.get("data-asin") or "").strip()
+            if re.fullmatch(r"[A-Z0-9]{10}", value, re.IGNORECASE):
+                return value.upper()
+    return None
+
+
+def resolve_short_link(url: str):
+    # a.co/amzn.to/amzn.asia 단축링크는 브라우저 CORS 때문에 index.html에서
+    # ASIN을 뽑을 수 없어 asin이 빈 채로 저장된다. 서버 쪽인 여기서
+    # 리다이렉트를 따라가 ASIN을 채운다.
+    resp = requests.get(
+        url,
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/131.0.0.0 Safari/537.36"
+            ),
+            "Accept-Language": "en-US,en;q=0.9",
+        },
+        impersonate="chrome131",
+        timeout=30,
+        allow_redirects=True,
+    )
+    final_url = str(resp.url)
+    asin = extract_asin(final_url) or extract_asin_from_html(resp.text)
+    return asin, final_url
+
+
 def fetch_amazon_product(url: str):
     headers = {
         "Accept-Language": "en-US,en;q=0.9",
@@ -139,9 +196,32 @@ def main():
     history_updated = False
 
     for product in products:
-        asin = product.get("asin")
+        asin = (product.get("asin") or "").strip().upper()
+        pending_url = (product.get("url") or "").strip()
+        if not asin:
+            asin = extract_asin(pending_url) or ""
+        if not asin and pending_url:
+            # 단축링크(a.co/amzn.to/amzn.asia): 리다이렉트를 따라가 ASIN을 채운다.
+            # 이후 가격 수집이 실패해도 채운 asin/url은 products.json에 저장된다.
+            try:
+                resolved_asin, final_url = resolve_short_link(pending_url)
+            except Exception as e:
+                resolved_asin, final_url = None, pending_url
+                print(f"  -> 단축링크 해석 실패 {pending_url}: {e}")
+            if resolved_asin:
+                asin = resolved_asin
+                print(f"  -> 단축링크 해석: {pending_url} -> ASIN {asin}")
+        if asin:
+            canonical_url = f"https://www.amazon.com/dp/{asin}"
+            if product.get("asin") != asin or pending_url != canonical_url:
+                product["asin"] = asin
+                product["url"] = canonical_url
+                products_updated = True
+        else:
+            print(f"  -> ASIN 확인 불가, 건너뜀: {pending_url}")
+            continue
         url = product.get("url") or f"https://www.amazon.com/dp/{asin}"
-        shipping_fee = float(product.get("shipping_fee_usd", 0.0))
+        shipping_fee = float(product.get("shipping_usd", product.get("shipping_fee_usd", 0.0)) or 0.0)
         include_tax = bool(product.get("include_tax", True))
         target_price = float(product.get("target_price_usd", 0.0))
         last_notified = product.get("last_notified_price")
@@ -154,7 +234,7 @@ def main():
                 print("  -> 가격 정보를 찾지 못했습니다. (품절 또는 페이지 구조 변경)")
                 continue
 
-            if not product.get("title") and info["title"]:
+            if product.get("title") in (None, "", asin, "ASIN 확인 중") and info["title"]:
                 product["title"] = info["title"]
                 products_updated = True
             if not product.get("image_url") and info["image_url"]:

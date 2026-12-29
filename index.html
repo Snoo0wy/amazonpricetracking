@@ -9,7 +9,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="가격트래커" />
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <style>
 :root{--bg:#f2f4f6;--card:#fff;--text:#191f28;--sub:#6b7684;--primary:#3182f6;--green:#03b26c;--red:#f04452;--border:#e5e8eb}
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
@@ -20,17 +19,31 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px
 .btn-primary{background:var(--primary);color:#fff}.btn-ghost{background:#fff;color:var(--text);border:1px solid var(--border)}
 .btn-danger{background:#fff;color:var(--red);border:1px solid var(--border);padding:6px 10px;font-size:13px}
 button:disabled{opacity:.5;cursor:wait}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:16px}
-.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px}
-.thumb{width:100%;height:180px;object-fit:contain;border-radius:12px;background:#fafafa;margin-bottom:12px}
-.title{font-size:15px;font-weight:700;line-height:1.4;margin:0 0 8px}
-.price{font-size:24px;font-weight:800}.meta{color:var(--sub);font-size:13px;line-height:1.6}
-.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#e8f3ff;color:var(--primary)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;display:flex;flex-direction:column}
+.card.hit{border-color:var(--green);box-shadow:0 0 0 1px var(--green) inset}
+.thumb{width:100%;height:150px;object-fit:contain;border-radius:12px;background:#fafafa;margin-bottom:12px}
+.title{font-size:15px;font-weight:700;line-height:1.4;margin:0 0 14px}
+.price-label{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:13px;font-weight:700}
+.price{font-size:36px;font-weight:800;line-height:1.15;letter-spacing:-.5px;margin:2px 0}
+.price.pending{font-size:22px;color:var(--sub);padding:6px 0}
+.price-sub{color:var(--sub);font-size:12px;line-height:1.6;min-height:19px}
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#e8f3ff;color:var(--primary);white-space:nowrap}
 .badge.hit{background:#e6f8f0;color:var(--green)}
-.card-actions{display:flex;gap:8px;align-items:center;margin-top:12px}.card-actions a{color:var(--primary);text-decoration:none;font-weight:600;font-size:14px;margin-right:auto}
-table{width:100%;border-collapse:collapse;background:#fff;border-radius:16px;overflow:hidden;margin-top:24px;font-size:13px}
-th,td{padding:10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}th{background:#f9fafb}
-.chart-box{background:#fff;border:1px solid var(--border);border-radius:16px;padding:16px;margin-top:24px}
+.badge.pending{background:#f2f4f6;color:var(--sub)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.stat{background:#f9fafb;border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.stat .k{color:var(--sub);font-size:12px;font-weight:700;margin-bottom:3px}
+.stat .v{font-size:17px;font-weight:800}
+.stat .d{color:var(--sub);font-size:12px;margin-top:2px}
+.goal{margin-top:14px}
+.goal-text{font-size:13px;font-weight:700;margin-bottom:6px}
+.goal-text.hit{color:var(--green)}
+.bar{height:8px;border-radius:999px;background:#eef1f4;overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:999px;background:var(--primary)}
+.bar.hit>i{background:var(--green)}
+.meta{color:var(--sub);font-size:12px;line-height:1.6;margin-top:12px}
+.card-actions{display:flex;gap:8px;align-items:center;margin-top:auto;padding-top:14px}.card-actions a{color:var(--primary);text-decoration:none;font-weight:600;font-size:14px;margin-right:auto}
 .empty,.error{background:#fff;border:1px dashed var(--border);border-radius:16px;padding:24px;text-align:center;color:var(--sub);margin-top:16px}
 .error{color:var(--red)}
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
@@ -197,36 +210,64 @@ async function deleteProduct(key){
   try{await commitProducts(list=>list.filter(p=>(p.asin||p.url)!==key),'Remove product '+key);}
   catch(err){alert(err.message);}
 }
-function latestHistory(asin){const rows=history[asin]||[];return rows.length?rows[rows.length-1]:null;}
+// history.json 기록에서 현재가/최저가를 계산한다.
+// 목표가 판정은 수집 스크립트와 같은 기준인 상품가(price_usd)로 한다.
+function historyRows(asin){
+  const rows=Array.isArray(history[asin])?history[asin]:[];
+  return rows
+    .map(r=>({price:Number(r.price_usd),total:Number(r.total_usd),at:r.checked_at||r.timestamp||''}))
+    .filter(r=>isFinite(r.price)&&r.price>0)
+    .sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+}
+function fmtDate(value){
+  if(!value)return '';
+  const d=new Date(value);
+  if(isNaN(d))return String(value).slice(0,10);
+  return d.toLocaleDateString('ko-KR',{year:'numeric',month:'numeric',day:'numeric'});
+}
+function fmtDateTime(value){
+  if(!value)return '';
+  const d=new Date(value);
+  if(isNaN(d))return String(value);
+  return d.toLocaleString('ko-KR',{year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});
+}
 function render(){
   const app=$('app');
   if(!products.length){app.innerHTML='<div class="empty">등록된 상품이 없습니다. 위의 상품 추가 버튼으로 등록하세요.</div>';return;}
   const cards=products.map(p=>{
-    const last=latestHistory(p.asin);
-    const current=last?(p.include_tax?last.total_usd:last.price_usd):null;
-    const hit=current!=null&&current<=p.target_price_usd;
-    return '<article class="card">'
+    const rows=historyRows(p.asin);
+    const last=rows.length?rows[rows.length-1]:null;
+    const lowest=rows.length?rows.reduce((m,r)=>r.price<m.price?r:m,rows[0]):null;
+    const target=Number(p.target_price_usd);
+    const current=last?last.price:null;
+    const hit=current!=null&&isFinite(target)&&current<=target;
+    const gap=current!=null&&isFinite(target)?current-target:null;
+    const badge=current==null?'<span class="badge pending">확인 전</span>':hit?'<span class="badge hit">목표 달성 🎉</span>':'<span class="badge">목표까지 '+fmtUsd(gap)+'</span>';
+    const priceHtml=current==null
+      ?'<div class="price pending">아직 가격 확인 전</div><div class="price-sub">가격 기록이 없습니다. 다음 가격 수집 때 확인됩니다.</div>'
+      :'<div class="price">'+fmtUsd(current)+'</div><div class="price-sub">마지막 확인 '+esc(fmtDateTime(last.at))+(isFinite(last.total)&&last.total!==current?' · 세금·배송 포함 총액 '+fmtUsd(last.total):'')+'</div>';
+    const goalHtml=current==null||!isFinite(target)?''
+      :'<div class="goal"><div class="goal-text'+(hit?' hit':'')+'">'
+        +(hit?'목표가보다 '+fmtUsd(-gap)+' 저렴해요':'목표가까지 '+fmtUsd(gap)+' ('+(gap/current*100).toFixed(1)+'% 더 내려야 해요)')
+        +'</div><div class="bar'+(hit?' hit':'')+'"><i style="width:'+(hit?100:Math.max(0,Math.min(100,target/current*100))).toFixed(1)+'%'+'"></i></div></div>';
+    return '<article class="card'+(hit?' hit':'')+'">'
       +(p.image_url?'<img class="thumb" src="'+esc(p.image_url)+'" alt="" loading="lazy" />':'')
       +'<p class="title">'+esc(p.title||p.asin||'ASIN 확인 중')+'</p>'
-      +'<div class="price">'+fmtUsd(current)+'</div>'
-      +'<p class="meta">목표가 '+fmtUsd(p.target_price_usd)+' · 배송비 '+fmtUsd(p.shipping_usd||0)+(p.include_tax?' · 세금 포함':'')+'<br>ASIN '+esc(p.asin||'확인 중 (다음 수집 때 채워짐)')+(last?' · '+esc(last.checked_at||last.timestamp||''):' · 아직 가격 기록 없음')+'</p>'
-      +'<span class="badge'+(hit?' hit':'')+'">'+(current==null?'가격 확인 전':hit?'목표가 이하':'목표가 초과')+'</span>'
+      +'<div class="price-label">현재가격 '+badge+'</div>'
+      +priceHtml
+      +'<div class="stats">'
+      +'<div class="stat"><div class="k">목표가</div><div class="v">'+fmtUsd(target)+'</div><div class="d">이 가격 이하 알림</div></div>'
+      +'<div class="stat"><div class="k">추적 기간 최저가</div>'
+      +(lowest?'<div class="v">'+fmtUsd(lowest.price)+'</div><div class="d">'+esc(fmtDate(lowest.at))+' 기록</div>'
+               :'<div class="v">기록 없음</div><div class="d">아직 가격 확인 전</div>')
+      +'</div></div>'
+      +goalHtml
+      +'<p class="meta">배송비 '+fmtUsd(p.shipping_usd||0)+(p.include_tax?' · 세금 포함 총액 기준':'')+'<br>ASIN '+esc(p.asin||'확인 중 (다음 수집 때 채워짐)')+'</p>'
       +'<div class="card-actions"><a href="'+esc(p.url||('https://www.amazon.com/dp/'+p.asin))+'" target="_blank" rel="noopener">아마존에서 보기</a>'
       +'<button class="btn-danger" type="button" data-delete="'+esc(p.asin||p.url)+'">삭제</button></div></article>';
   }).join('');
-  const rows=products.map(p=>{const last=latestHistory(p.asin);return '<tr><td>'+esc(p.title||p.asin||'ASIN 확인 중')+'</td><td>'+esc(p.asin||'확인 중')+'</td><td>'+fmtUsd(last?last.price_usd:null)+'</td><td>'+fmtUsd(last?last.total_usd:null)+'</td><td>'+fmtUsd(p.target_price_usd)+'</td><td>'+esc(last?(last.checked_at||last.timestamp||'-'):'-')+'</td></tr>';}).join('');
-  app.innerHTML='<section class="grid">'+cards+'</section>'
-    +'<div class="chart-box"><canvas id="chart" height="220"></canvas></div>'
-    +'<table><thead><tr><th>상품</th><th>ASIN</th><th>가격</th><th>총액</th><th>목표가</th><th>확인 시각</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  app.innerHTML='<section class="grid">'+cards+'</section>';
   app.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>deleteProduct(b.dataset.delete)));
-  drawChart();
-}
-let chart;
-function drawChart(){
-  const el=$('chart');if(!el||typeof Chart==='undefined')return;
-  const datasets=products.map((p,i)=>({label:p.title||p.asin||'ASIN 확인 중',data:(history[p.asin]||[]).map(r=>({x:r.checked_at||r.timestamp,y:p.include_tax?r.total_usd:r.price_usd})),tension:.25}));
-  if(chart)chart.destroy();
-  chart=new Chart(el,{type:'line',data:{datasets},options:{responsive:true,scales:{x:{type:'category'},y:{ticks:{callback:v=>'$'+v}}}}});
 }
 async function load(){
   updateTokenState();

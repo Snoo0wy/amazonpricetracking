@@ -77,8 +77,8 @@ th,td{padding:10px;border-bottom:1px solid var(--border);text-align:left;vertica
 <h2 id="addTitle">상품 추가</h2>
 <p>저장하면 GitHub API로 data/products.json에 직접 커밋됩니다.</p>
 <form id="addForm">
-<div class="field"><label for="fUrl">아마존 상품 URL, 공유 텍스트 또는 ASIN *</label><input id="fUrl" type="text" required placeholder="https://a.co/d/… 또는 https://www.amazon.com/dp/B0XXXXXXXX" /><p class="help">아마존 앱 공유 문구 전체를 붙여넣어도 됩니다. a.co/amzn.to 단축링크는 리다이렉트를 따라가 ASIN을 찾으려 시도합니다. 브라우저 보안(CORS) 때문에 막히면, 링크를 브라우저에서 열어 주소창의 /dp/ 뒤 10자리(또는 상품 정보의 ASIN)를 확인해 직접 입력하세요.</p></div>
-<div class="field"><label for="fTitle">상품명 (선택)</label><input id="fTitle" type="text" placeholder="비우면 ASIN으로 표시" /></div>
+<div class="field"><label for="fUrl">아마존 상품 URL, 공유 텍스트 또는 ASIN *</label><input id="fUrl" type="text" required placeholder="https://a.co/d/… 또는 https://www.amazon.com/dp/B0XXXXXXXX" /><p class="help">아마존 앱 공유 문구 전체를 붙여넣어도 됩니다. a.co/amzn.to/amzn.asia 단축링크는 ASIN을 뽑지 못해도 그대로 저장되며, 다음 가격 수집(GitHub Actions) 때 서버 쪽에서 리다이렉트를 따라가 ASIN과 상품 URL을 채웁니다.</p></div>
+<div class="field"><label for="fTitle">상품명 (선택)</label><input id="fTitle" type="text" placeholder="비우면 수집 때 채워짐" /></div>
 <div class="field"><label for="fImage">이미지 URL (선택)</label><input id="fImage" type="url" placeholder="https://…" /></div>
 <div class="field"><label for="fTarget">목표가 (USD) *</label><input id="fTarget" type="number" step="0.01" min="0" required /></div>
 <div class="field"><label for="fShipping">배송비 (USD)</label><input id="fShipping" type="number" step="0.01" min="0" value="0" /></div>
@@ -160,48 +160,41 @@ function findUrls(text){
 function isShortLink(url){
   try{const h=new URL(url).hostname.toLowerCase();return h==='a.co'||h==='amzn.to'||h==='amzn.asia'||h.endsWith('.a.co');}catch(_){return false;}
 }
-async function resolveAsin(input){
+function resolveProductInput(input){
   const direct=extractAsin(input);
-  if(direct)return direct;
+  if(direct)return{asin:direct,url:'https://www.amazon.com/dp/'+direct};
   const urls=findUrls(input);
   for(const url of urls){
     const fromUrl=extractAsin(url);
-    if(fromUrl)return fromUrl;
-    if(!isShortLink(url))continue;
-    // 단축링크는 리다이렉트를 따라가 최종 URL에서 ASIN을 얻으려 시도한다.
-    // 아마존이 CORS를 허용하지 않으면 브라우저가 응답 URL을 주지 못할 수 있다.
-    for(const mode of ['cors','no-cors']){
-      try{
-        const res=await fetch(url,{method:'GET',redirect:'follow',mode,cache:'no-store'});
-        const asin=extractAsin(res.url||'');
-        if(asin)return asin;
-      }catch(_){/* CORS 등으로 막히면 다음 방법을 시도하고, 최종적으로 안내 문구를 보여준다 */}
-    }
+    if(fromUrl)return{asin:fromUrl,url:'https://www.amazon.com/dp/'+fromUrl};
   }
-  if(urls.some(isShortLink)){
-    throw new Error('단축링크(a.co 등)에서 ASIN을 자동으로 가져오지 못했습니다. 브라우저 보안(CORS) 때문에 리다이렉트 결과를 읽지 못할 수 있습니다. 링크를 브라우저에서 열어 상품 페이지를 연 뒤, 주소창의 /dp/ 뒤 10자리 또는 상품 정보에 표시된 ASIN을 확인해 그 값(또는 전체 상품 URL)을 입력하세요.');
-  }
-  throw new Error('URL에서 ASIN을 찾지 못했습니다. 아마존 상품 URL(/dp/…, /gp/aw/d/…, /gp/product/…), 공유 문구 전체, 또는 10자리 ASIN을 입력하세요.');
+  // 단축링크는 브라우저 CORS 때문에 리다이렉트 결과를 읽을 수 없다.
+  // 막지 말고 asin을 비운 채 단축 URL을 그대로 저장한다.
+  // 가격 수집 스크립트(scripts/track_prices.py)가 실행될 때 서버 쪽에서
+  // 리다이렉트를 따라가 asin과 url을 채우고 products.json을 갱신한다.
+  const shortLink=urls.find(isShortLink);
+  if(shortLink)return{asin:'',url:shortLink};
+  throw new Error('URL에서 ASIN을 찾지 못했습니다. 아마존 상품 URL(/dp/…, /gp/aw/d/…, /gp/product/…), a.co/amzn.to/amzn.asia 단축링크, 공유 문구 전체, 또는 10자리 ASIN을 입력하세요.');
 }
 $('addForm').addEventListener('submit',async e=>{
   e.preventDefault();
   const status=$('addStatus');status.className='status';status.textContent='링크 확인 중…';$('addSubmit').disabled=true;
   try{
-    const asin=await resolveAsin($('fUrl').value);
+    const {asin,url}=resolveProductInput($('fUrl').value);
     const target=Number($('fTarget').value),shipping=Number($('fShipping').value||0);
     if(!(target>0))throw new Error('목표가를 올바르게 입력하세요.');
     if(!(shipping>=0))throw new Error('배송비를 올바르게 입력하세요.');
-    const item={asin,title:$('fTitle').value.trim()||asin,url:'https://www.amazon.com/dp/'+asin,image_url:$('fImage').value.trim(),target_price_usd:target,shipping_usd:shipping,include_tax:$('fTax').checked,last_notified_price:null,added_at:new Date().toISOString().slice(0,10)};
+    const item={asin,title:$('fTitle').value.trim()||asin||'ASIN 확인 중',url,image_url:$('fImage').value.trim(),target_price_usd:target,shipping_usd:shipping,include_tax:$('fTax').checked,last_notified_price:null,added_at:new Date().toISOString().slice(0,10)};
     status.textContent='커밋 중…';
-    await commitProducts(list=>{if(list.some(p=>p.asin===asin))throw new Error('이미 등록된 상품입니다: '+asin);list.push(item);return list;},'Add product '+asin);
+    await commitProducts(list=>{if(list.some(p=>asin?p.asin===asin:p.url===url))throw new Error('이미 등록된 상품입니다: '+(asin||url));list.push(item);return list;},asin?'Add product '+asin:'Add product (pending ASIN) '+url);
     e.target.reset();$('fShipping').value='0';$('fTax').checked=true;closeModal('addModal');
   }catch(err){status.className='status err';status.textContent=err.message;}
   finally{$('addSubmit').disabled=false;}
 });
-async function deleteProduct(asin){
+async function deleteProduct(key){
   if(!getToken()){openModal('tokenModal');return;}
-  if(!confirm(asin+' 상품을 삭제하고 커밋할까요?'))return;
-  try{await commitProducts(list=>list.filter(p=>p.asin!==asin),'Remove product '+asin);}
+  if(!confirm(key+' 상품을 삭제하고 커밋할까요?'))return;
+  try{await commitProducts(list=>list.filter(p=>(p.asin||p.url)!==key),'Remove product '+key);}
   catch(err){alert(err.message);}
 }
 function latestHistory(asin){const rows=history[asin]||[];return rows.length?rows[rows.length-1]:null;}
@@ -214,14 +207,14 @@ function render(){
     const hit=current!=null&&current<=p.target_price_usd;
     return '<article class="card">'
       +(p.image_url?'<img class="thumb" src="'+esc(p.image_url)+'" alt="" loading="lazy" />':'')
-      +'<p class="title">'+esc(p.title||p.asin)+'</p>'
+      +'<p class="title">'+esc(p.title||p.asin||'ASIN 확인 중')+'</p>'
       +'<div class="price">'+fmtUsd(current)+'</div>'
-      +'<p class="meta">목표가 '+fmtUsd(p.target_price_usd)+' · 배송비 '+fmtUsd(p.shipping_usd||0)+(p.include_tax?' · 세금 포함':'')+'<br>ASIN '+esc(p.asin)+(last?' · '+esc(last.checked_at||''):' · 아직 가격 기록 없음')+'</p>'
+      +'<p class="meta">목표가 '+fmtUsd(p.target_price_usd)+' · 배송비 '+fmtUsd(p.shipping_usd||0)+(p.include_tax?' · 세금 포함':'')+'<br>ASIN '+esc(p.asin||'확인 중 (다음 수집 때 채워짐)')+(last?' · '+esc(last.checked_at||last.timestamp||''):' · 아직 가격 기록 없음')+'</p>'
       +'<span class="badge'+(hit?' hit':'')+'">'+(current==null?'가격 확인 전':hit?'목표가 이하':'목표가 초과')+'</span>'
       +'<div class="card-actions"><a href="'+esc(p.url||('https://www.amazon.com/dp/'+p.asin))+'" target="_blank" rel="noopener">아마존에서 보기</a>'
-      +'<button class="btn-danger" type="button" data-delete="'+esc(p.asin)+'">삭제</button></div></article>';
+      +'<button class="btn-danger" type="button" data-delete="'+esc(p.asin||p.url)+'">삭제</button></div></article>';
   }).join('');
-  const rows=products.map(p=>{const last=latestHistory(p.asin);return '<tr><td>'+esc(p.title||p.asin)+'</td><td>'+esc(p.asin)+'</td><td>'+fmtUsd(last?last.price_usd:null)+'</td><td>'+fmtUsd(last?last.total_usd:null)+'</td><td>'+fmtUsd(p.target_price_usd)+'</td><td>'+esc(last?last.checked_at||'-':'-')+'</td></tr>';}).join('');
+  const rows=products.map(p=>{const last=latestHistory(p.asin);return '<tr><td>'+esc(p.title||p.asin||'ASIN 확인 중')+'</td><td>'+esc(p.asin||'확인 중')+'</td><td>'+fmtUsd(last?last.price_usd:null)+'</td><td>'+fmtUsd(last?last.total_usd:null)+'</td><td>'+fmtUsd(p.target_price_usd)+'</td><td>'+esc(last?(last.checked_at||last.timestamp||'-'):'-')+'</td></tr>';}).join('');
   app.innerHTML='<section class="grid">'+cards+'</section>'
     +'<div class="chart-box"><canvas id="chart" height="220"></canvas></div>'
     +'<table><thead><tr><th>상품</th><th>ASIN</th><th>가격</th><th>총액</th><th>목표가</th><th>확인 시각</th></tr></thead><tbody>'+rows+'</tbody></table>';
@@ -231,7 +224,7 @@ function render(){
 let chart;
 function drawChart(){
   const el=$('chart');if(!el||typeof Chart==='undefined')return;
-  const datasets=products.map((p,i)=>({label:p.title||p.asin,data:(history[p.asin]||[]).map(r=>({x:r.checked_at,y:p.include_tax?r.total_usd:r.price_usd})),tension:.25}));
+  const datasets=products.map((p,i)=>({label:p.title||p.asin||'ASIN 확인 중',data:(history[p.asin]||[]).map(r=>({x:r.checked_at||r.timestamp,y:p.include_tax?r.total_usd:r.price_usd})),tension:.25}));
   if(chart)chart.destroy();
   chart=new Chart(el,{type:'line',data:{datasets},options:{responsive:true,scales:{x:{type:'category'},y:{ticks:{callback:v=>'$'+v}}}}});
 }

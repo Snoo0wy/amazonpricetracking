@@ -8,5 +8,15 @@
       "total_usd": 51.25,
       "in_stock": true
     }
+  ],
+  "B0HFTTDPYP": [
+    {
+      "timestamp": "2026-12-29T06:13:46Z",
+      "price_usd": 14.99,
+      "shipping_usd": 0.0,
+      "duty_tax_usd": 0.0,
+      "total_usd": 14.99,
+      "in_stock": true
+    }
   ]
 }

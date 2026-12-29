@@ -146,6 +146,11 @@ def fetch_amazon_product(url: str):
         "span#priceblock_ourprice",
         "span#priceblock_dealprice",
         "span.a-price span.a-offscreen",
+        "#apex_desktop .a-price .a-offscreen",
+        ".priceToPay .a-offscreen",
+        "#price_inside_buybox",
+        "#newBuyBoxPrice",
+        "#buyNewSection .a-price .a-offscreen",
     ]
     for sel in selectors:
         el = soup.select_one(sel)
@@ -157,6 +162,10 @@ def fetch_amazon_product(url: str):
 
     availability_el = soup.select_one("#availability")
     availability_text = availability_el.get_text(" ", strip=True).lower() if availability_el else ""
+    if price is None:
+        m = re.search(r'"priceAmount"\s*:\s*([0-9]+(?:\.[0-9]+)?)', resp.text) or re.search(r'"displayPrice"\s*:\s*"\$([0-9,]+(?:\.[0-9]+)?)"', resp.text)
+        if m:
+            price = parse_price(m.group(1))
     in_stock = True
     if "currently unavailable" in availability_text or "out of stock" in availability_text:
         in_stock = False
@@ -165,7 +174,18 @@ def fetch_amazon_product(url: str):
     title = title_el.get_text(strip=True) if title_el else None
 
     img_el = soup.select_one("#landingImage")
-    image_url = img_el.get("src") if img_el else None
+    image_url = None
+    if img_el:
+        image_url = img_el.get("data-old-hires") or img_el.get("src")
+        if not image_url and img_el.get("data-a-dynamic-image"):
+            try:
+                image_url = next(iter(json.loads(img_el["data-a-dynamic-image"])))
+            except Exception:
+                pass
+    if not image_url:
+        og_image = soup.find("meta", attrs={"property": "og:image"})
+        if og_image and og_image.get("content"):
+            image_url = og_image["content"]
 
     return {
         "price_usd": price,
@@ -231,7 +251,13 @@ def main():
             info = fetch_amazon_product(url)
             price = info["price_usd"]
             if price is None:
-                print("  -> 가격 정보를 찾지 못했습니다. (품절 또는 페이지 구조 변경)")
+                if product.get("title") in (None, "", asin, "ASIN 확인 중") and info["title"]:
+                    product["title"] = info["title"]
+                    products_updated = True
+                if not product.get("image_url") and info["image_url"]:
+                    product["image_url"] = info["image_url"]
+                    products_updated = True
+                print(f"  -> 가격 정보를 찾지 못했습니다. (품절/구조 변경/차단 가능) title={info['title']!r} image={'있음' if info['image_url'] else '없음'}")
                 continue
 
             if product.get("title") in (None, "", asin, "ASIN 확인 중") and info["title"]:

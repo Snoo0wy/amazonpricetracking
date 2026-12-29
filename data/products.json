@@ -9,5 +9,16 @@
     "include_tax": true,
     "last_notified_price": null,
     "added_at": "2026-12-28"
+  },
+  {
+    "asin": "",
+    "title": "ASIN 확인 중",
+    "url": "https://a.co/d/04M4yVI1",
+    "image_url": "",
+    "target_price_usd": 15,
+    "shipping_usd": 0,
+    "include_tax": true,
+    "last_notified_price": null,
+    "added_at": "2026-12-29"
   }
 ]

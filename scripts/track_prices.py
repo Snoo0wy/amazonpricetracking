@@ -12,8 +12,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 PRODUCTS_PATH = BASE_DIR / "data" / "products.json"
 HISTORY_PATH = BASE_DIR / "data" / "history.json"
 
-TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
-TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
 TAX_RATE = float(os.getenv("TAX_RATE", "0.18"))
 
 
@@ -33,7 +33,7 @@ def save_json(path: Path, data):
 def send_telegram(message: str):
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
         print("[알림 건너뜀] TELEGRAM_BOT_TOKEN 또는 TELEGRAM_CHAT_ID가 설정되지 않았습니다.")
-        return
+        return False
 
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
     payload = {
@@ -46,8 +46,11 @@ def send_telegram(message: str):
         resp = requests.post(url, json=payload, timeout=10)
         if resp.status_code != 200:
             print(f"[텔레그램 오류] {resp.status_code}: {resp.text}")
+            return False
+        return True
     except Exception as e:
         print(f"[텔레그램 예외] {e}")
+        return False
 
 
 def parse_price(text: str):
@@ -292,10 +295,12 @@ def main():
                         f"• 예상 실구매가(배송/관부가세 포함): <b>${total_usd:.2f}</b>\n"
                         f"• <a href='{url}'>아마존에서 바로 보기</a>"
                     )
-                    send_telegram(msg)
-                    product["last_notified_price"] = price
-                    products_updated = True
-                    print("  -> 텔레그램 알림 발송 완료")
+                    if send_telegram(msg):
+                        product["last_notified_price"] = price
+                        products_updated = True
+                        print("  -> 텔레그램 알림 발송 완료")
+                    else:
+                        print("  -> Telegram alert failed; will retry next run")
 
         except Exception as e:
             print(f"  -> 실패 ({asin}): {e}")

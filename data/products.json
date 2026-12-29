@@ -18,7 +18,7 @@
     "target_price_usd": 15,
     "shipping_usd": 0,
     "include_tax": true,
-    "last_notified_price": 14.99,
+    "last_notified_price": null,
     "added_at": "2026-12-29"
   }
 ]

@@ -136,10 +136,15 @@ def fetch_amazon_product(url: str):
         raise RuntimeError(f"HTTP {resp.status_code}")
 
     html = resp.text
-    if "Enter the characters you see below" in html or "captcha" in html.lower():
-        raise RuntimeError("캡차(봇 차단) 페이지가 반환되었습니다.")
+    lowered = html.lower()
+    if ("enter the characters you see below" in lowered or "validatecaptcha" in lowered
+            or "click the button below to continue shopping" in lowered
+            or "to discuss automated access to amazon data" in lowered):
+        raise RuntimeError("아마존 봇 차단(캡차/Continue shopping) 페이지가 반환되었습니다.")
 
     soup = BeautifulSoup(html, "html.parser")
+    if not soup.select_one("#productTitle"):
+        raise RuntimeError("상품 페이지가 아닌 응답을 받았습니다. (아마존 봇 차단 가능)")
 
     price = None
     selectors = [
@@ -206,6 +211,37 @@ def calculate_landed_cost(price_usd: float, shipping_usd: float, include_tax: bo
     return duty_tax_usd, total_usd
 
 
+def fetch_with_retries(url: str, attempts: int = 3):
+    # 아마존은 데이터센터 IP를 간헐적으로 차단한다. 같은 실행 안에서도
+    # 잠시 쉬었다 다시 시도하면 통과하는 경우가 있어 재시도한다.
+    # 캡차를 푸는 시도는 하지 않는다.
+    last_error = None
+    for attempt in range(1, attempts + 1):
+        try:
+            info = fetch_amazon_product(url)
+            if info["price_usd"] is not None:
+                return info
+            last_error = RuntimeError("가격 정보를 찾지 못했습니다. (품절/구조 변경/차단 가능)")
+            info["_error"] = str(last_error)
+            if attempt == attempts:
+                return info
+        except Exception as e:
+            last_error = e
+            if attempt == attempts:
+                raise
+        wait = 5 * attempt
+        print(f"  -> 수집 실패({attempt}/{attempts}): {last_error} — {wait}초 후 재시도")
+        time.sleep(wait)
+    raise last_error
+
+
+def record_attempt(product, now_iso, ok, error=None):
+    product["last_checked_at"] = now_iso
+    product["last_check_status"] = "ok" if ok else "failed"
+    product["last_check_error"] = None if ok else str(error)
+    product["consecutive_failures"] = 0 if ok else int(product.get("consecutive_failures") or 0) + 1
+
+
 def main():
     products = load_json(PRODUCTS_PATH, [])
     history = load_json(HISTORY_PATH, {})
@@ -251,7 +287,7 @@ def main():
 
         print(f"수집 중: {asin} ({product.get('title', '')})")
         try:
-            info = fetch_amazon_product(url)
+            info = fetch_with_retries(url)
             price = info["price_usd"]
             if price is None:
                 if product.get("title") in (None, "", asin, "ASIN 확인 중") and info["title"]:
@@ -260,6 +296,8 @@ def main():
                 if not product.get("image_url") and info["image_url"]:
                     product["image_url"] = info["image_url"]
                     products_updated = True
+                record_attempt(product, now_iso, False, info.get("_error") or "가격 정보를 찾지 못했습니다.")
+                products_updated = True
                 print(f"  -> 가격 정보를 찾지 못했습니다. (품절/구조 변경/차단 가능) title={info['title']!r} image={'있음' if info['image_url'] else '없음'}")
                 continue
 
@@ -283,6 +321,8 @@ def main():
             history.setdefault(asin, []).append(entry)
             history[asin] = history[asin][-180:]
             history_updated = True
+            record_attempt(product, now_iso, True)
+            products_updated = True
 
             print(f"  -> 성공: 상품가 ${price:.2f} / 실구매가 ${total_usd:.2f} / 재고: {info['in_stock']}")
 
@@ -303,9 +343,23 @@ def main():
                         print("  -> Telegram alert failed; will retry next run")
 
         except Exception as e:
+            record_attempt(product, now_iso, False, e)
+            products_updated = True
             print(f"  -> 실패 ({asin}): {e}")
 
         time.sleep(3)
+
+    # 전 상품이 2회 연속 실패하면 한 번만 텔레그램으로 알린다.
+    checked = [p for p in products if p.get("last_checked_at") == now_iso]
+    if checked and all(p.get("last_check_status") == "failed" for p in checked):
+        streaks = [int(p.get("consecutive_failures") or 0) for p in checked]
+        if min(streaks) == 2:
+            lines = "\n".join(
+                f"• {p.get('title', p.get('asin'))}: {p.get('last_check_error')}"
+                for p in checked)
+            send_telegram(
+                "⚠️ <b>아마존 가격 수집이 2회 연속 실패했어요</b>\n\n"
+                "트래커는 마지막으로 확인된 가격을 그대로 보여주고 있어요.\n" + lines)
 
     if history_updated:
         save_json(HISTORY_PATH, history)

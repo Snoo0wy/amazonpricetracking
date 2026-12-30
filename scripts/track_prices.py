@@ -286,6 +286,15 @@ def main():
         target_price = float(product.get("target_price_usd", 0.0))
         last_notified = product.get("last_notified_price")
 
+        if os.getenv("RETRY_FAILED_ONLY") == "1" and product.get("last_check_status") == "ok":
+            # 재시도 작업에서는 이미 수집된 상품을 다시 기록하지 않는다.
+            try:
+                checked_at = datetime.strptime(product.get("last_checked_at", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+                if (datetime.now(timezone.utc) - checked_at).total_seconds() < 7200:
+                    print(f"건너뜀(최근 수집 성공): {asin}")
+                    continue
+            except ValueError:
+                pass
         print(f"수집 중: {asin} ({product.get('title', '')})")
         try:
             info = fetch_with_retries(url)
@@ -367,8 +376,8 @@ def main():
     if products_updated:
         save_json(PRODUCTS_PATH, products)
 
-    # 전 상품 수집 실패면 종료 코드로 알려 워크플로가 다른 러너(IP)에서 재시도하게 한다.
-    if checked and all(p.get("last_check_status") == "failed" for p in checked):
+    # 하나라도 수집 실패면 종료 코드로 알려 워크플로가 다른 러너(IP)에서 재시도하게 한다.
+    if checked and any(p.get("last_check_status") == "failed" for p in checked):
         sys.exit(2)
 
 

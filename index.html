@@ -244,9 +244,11 @@ function render(){
     const hit=current!=null&&isFinite(target)&&current<=target;
     const gap=current!=null&&isFinite(target)?current-target:null;
     const badge=current==null?'<span class="badge pending">확인 전</span>':hit?'<span class="badge hit">목표 달성 🎉</span>':'<span class="badge">목표까지 '+fmtUsd(gap)+'</span>';
-    const priceHtml=current==null
-      ?'<div class="price pending">아직 가격 확인 전</div><div class="price-sub">가격 기록이 없습니다. 다음 가격 수집 때 확인됩니다.</div>'
-      :'<div class="price">'+fmtUsd(current)+'</div><div class="price-sub">마지막 확인 '+esc(fmtDateTime(last.at))+(isFinite(last.total)&&last.total!==current?' · 세금·배송 포함 총액 '+fmtUsd(last.total):'')+'</div>';
+    const failed=p.last_check_status==='failed';
+    const failHtml=failed?'<div class="price-sub">⚠️ 마지막 수집 실패 '+esc(fmtDateTime(p.last_checked_at))+' · 연속 '+esc(p.consecutive_failures||1)+'회'+(p.last_check_error?' · '+esc(p.last_check_error):'')+'</div>':'';
+    const priceHtml=(current==null
+      ?'<div class="price pending">'+(failed?'가격을 확인하지 못했어요':'아직 가격 확인 전')+'</div><div class="price-sub">'+(failed?'확인된 가격 기록이 없습니다.':'가격 기록이 없습니다. 다음 가격 수집 때 확인됩니다.')+'</div>'
+      :'<div class="price">'+fmtUsd(current)+'</div><div class="price-sub">마지막 확인 '+esc(fmtDateTime(last.at))+(isFinite(last.total)&&last.total!==current?' · 세금·배송 포함 총액 '+fmtUsd(last.total):'')+'</div>')+failHtml;
     const goalHtml=current==null||!isFinite(target)?''
       :'<div class="goal"><div class="goal-text'+(hit?' hit':'')+'">'
         +(hit?'목표가보다 '+fmtUsd(-gap)+' 저렴해요':'목표가까지 '+fmtUsd(gap)+' ('+(gap/current*100).toFixed(1)+'% 더 내려야 해요)')

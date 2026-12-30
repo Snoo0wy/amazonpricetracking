@@ -33,6 +33,14 @@
       "duty_tax_usd": 0.0,
       "total_usd": 14.99,
       "in_stock": true
+    },
+    {
+      "timestamp": "2026-12-30T05:19:28Z",
+      "price_usd": 14.99,
+      "shipping_usd": 0.0,
+      "duty_tax_usd": 0.0,
+      "total_usd": 14.99,
+      "in_stock": true
     }
   ]
 }

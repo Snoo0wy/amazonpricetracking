@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -239,7 +240,7 @@ def record_attempt(product, now_iso, ok, error=None):
     product["last_checked_at"] = now_iso
     product["last_check_status"] = "ok" if ok else "failed"
     product["last_check_error"] = None if ok else str(error)
-    product["consecutive_failures"] = 0 if ok else int(product.get("consecutive_failures") or 0) + 1
+    product["consecutive_failures"] = 0 if ok else int(product.get("consecutive_failures") or 0) + (0 if os.getenv("COUNT_FAILURE") == "0" else 1)
 
 
 def main():
@@ -365,6 +366,10 @@ def main():
         save_json(HISTORY_PATH, history)
     if products_updated:
         save_json(PRODUCTS_PATH, products)
+
+    # 전 상품 수집 실패면 종료 코드로 알려 워크플로가 다른 러너(IP)에서 재시도하게 한다.
+    if checked and all(p.get("last_check_status") == "failed" for p in checked):
+        sys.exit(2)
 
 
 if __name__ == "__main__":

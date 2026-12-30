@@ -8,35 +8,99 @@ on:
 permissions:
   contents: write
 
+# 아마존이 러너 IP를 간헐적으로 차단하므로, 전 상품 수집 실패 시
+# 다른 러너(다른 IP)에서 최대 2번 더 재시도한다.
 jobs:
   track:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
-      - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-
+      - run: pip install -r requirements.txt
       - name: Run price tracker
+        id: track
+        continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TAX_RATE: "0.18"
-        run: |
-          python scripts/track_prices.py
-
+        run: python scripts/track_prices.py
       - name: Commit and push updated data
         run: |
           git config --local user.name "github-actions[bot]"
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/products.json data/history.json
           git diff --staged --quiet || git commit -m "chore: update amazon price history"
+          git pull --rebase origin main
           git push
+      - name: Fail if collection failed
+        if: steps.track.outcome == 'failure'
+        run: exit 1
+  track-retry-1:
+    needs: track
+    if: failure() && needs.track.result == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Run price tracker
+        id: track
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TAX_RATE: "0.18"
+          COUNT_FAILURE: "0"
+        run: python scripts/track_prices.py
+      - name: Commit and push updated data
+        run: |
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/products.json data/history.json
+          git diff --staged --quiet || git commit -m "chore: update amazon price history"
+          git pull --rebase origin main
+          git push
+      - name: Fail if collection failed
+        if: steps.track.outcome == 'failure'
+        run: exit 1
+  track-retry-2:
+    needs: track-retry-1
+    if: failure() && needs.track-retry-1.result == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Run price tracker
+        id: track
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TAX_RATE: "0.18"
+          COUNT_FAILURE: "0"
+        run: python scripts/track_prices.py
+      - name: Commit and push updated data
+        run: |
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/products.json data/history.json
+          git diff --staged --quiet || git commit -m "chore: update amazon price history"
+          git pull --rebase origin main
+          git push
+      - name: Fail if collection failed
+        if: steps.track.outcome == 'failure'
+        run: exit 1

@@ -60,6 +60,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TAX_RATE: "0.18"
           COUNT_FAILURE: "0"
+          RETRY_FAILED_ONLY: "1"
         run: python scripts/track_prices.py
       - name: Commit and push updated data
         run: |
@@ -92,6 +93,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TAX_RATE: "0.18"
           COUNT_FAILURE: "0"
+          RETRY_FAILED_ONLY: "1"
         run: python scripts/track_prices.py
       - name: Commit and push updated data
         run: |

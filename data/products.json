@@ -9,7 +9,7 @@
     "include_tax": true,
     "last_notified_price": null,
     "added_at": "2026-12-28",
-    "last_checked_at": "2027-01-01T05:44:14Z",
+    "last_checked_at": "2027-01-01T19:32:10Z",
     "last_check_status": "ok",
     "last_check_error": null,
     "consecutive_failures": 0
@@ -24,9 +24,9 @@
     "include_tax": true,
     "last_notified_price": 14.99,
     "added_at": "2026-12-29",
-    "last_checked_at": "2027-01-01T05:44:14Z",
-    "last_check_status": "ok",
-    "last_check_error": null,
-    "consecutive_failures": 0
+    "last_checked_at": "2027-01-01T19:32:10Z",
+    "last_check_status": "failed",
+    "last_check_error": "상품 페이지가 아닌 응답을 받았습니다. (아마존 봇 차단 가능)",
+    "consecutive_failures": 1
   }
 ]

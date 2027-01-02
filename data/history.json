@@ -63,6 +63,14 @@
       "duty_tax_usd": 0.0,
       "total_usd": 51.25,
       "in_stock": true
+    },
+    {
+      "timestamp": "2027-01-02T05:09:18Z",
+      "price_usd": 51.25,
+      "shipping_usd": 0.0,
+      "duty_tax_usd": 0.0,
+      "total_usd": 51.25,
+      "in_stock": true
     }
   ],
   "B0HFTTDPYP": [
@@ -124,6 +132,14 @@
     },
     {
       "timestamp": "2027-01-01T19:32:47Z",
+      "price_usd": 19.99,
+      "shipping_usd": 0.0,
+      "duty_tax_usd": 0.0,
+      "total_usd": 19.99,
+      "in_stock": true
+    },
+    {
+      "timestamp": "2027-01-02T05:09:18Z",
       "price_usd": 19.99,
       "shipping_usd": 0.0,
       "duty_tax_usd": 0.0,
